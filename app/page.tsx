@@ -7,15 +7,11 @@ import { Github, Linkedin, Instagram, Mail } from "lucide-react"
 import projects from "@/data/projects.json"
 import { motion, useMotionValue, useTransform, animate } from "motion/react"
 
-const techSkills = [
-  "C++", "Python", "SQL", "JavaScript", "Typescript", "Bash scripting", "C#", "PHP", "Assemblyx86", "RISC-V",
-  "Tailwind", "Node.js", "PyTorch", "Flask", ".NET", "Spring Boot", "NextJS", "PostgreSQL", "Git", "ML", "LLMs",
-  "Neural network", "Data analysis", "OOP", "Algorithms", "Data structures"
-]
-
-const softSkills = [
-  "Communication", "Problem Solving", "Teamwork", "Critical Thinking", 
-  "Focus & Discipline", "Time Management", "Continuous Learning", "Creativity"
+const skills = [
+  { name: "web & data", items: ["Next.js", "React", "FastAPI", "Supabase", "PostgreSQL", "Neo4j"] },
+  { name: "ai & machine learning", items: ["LangChain", "PyTorch", "Hugging Face", "pandas", "scikit-learn"] },
+  { name: "languages", items: ["Python", "C++", "TypeScript", "SQL", "Bash"] },
+  { name: "tools", items: ["Linux", "Git", "Docker"] },
 ]
 
 const TypewriterHeading = () => {
@@ -65,7 +61,7 @@ export default function Home() {
           welcome to my personal webpage
         </h2>
         <p className="max-w-xl text-base text-zinc-500 leading-relaxed">
-          emerging AI/software/web dev | focused on building functional apps | passionate about LLMs and data analysis
+          Computer science student interested in AI, machine learning and full-stack development.
         </p>
       </section>
 
@@ -74,16 +70,16 @@ export default function Home() {
         <h3 className="text-sm font-black text-white/40 mb-10 uppercase tracking-[0.3em]">about me</h3>
         <div className="space-y-6 text-zinc-400 text-base leading-relaxed max-w-3xl">
           <p>
-            I am a first year <a href="https://fmi.unibuc.ro/" className="text-white hover:underline transition-all">@unibuc fmi</a> student, majoring in computer science.
+            I am a second-year computer science student at the <a href="https://fmi.unibuc.ro/" target="_blank" className="text-white hover:underline transition-all">University of Bucharest</a>, interested in artificial intelligence and software development.
           </p>
           <p>
-            I am passionate and hardworking, especially trying to learn new skills. I also like bouldering and I am motivated to build and achieve my goals.
+            I mainly work on full-stack web applications that integrate AI, from the interface to the backend and the data behind it. I also train and fine-tune machine learning models, because I want to understand how they work, not only how to use them.
           </p>
           <p>
-            I like AI and ML, understanding the concepts behind and developing functional ideas with them.
+            My background is in robotics, which is where I learned to work in a team and to solve problems step by step. Outside of programming, I enjoy bouldering.
           </p>
           <p>
-            You can find more about me and my background in my <a href="/resume.pdf" target="_blank" className="text-white hover:underline transition-all underline-offset-4">resume</a>.
+            You can find more about my experience in my <a href="/resume.pdf" target="_blank" className="text-white hover:underline transition-all underline-offset-4">resume</a>.
           </p>
         </div>
       </section>
@@ -101,27 +97,19 @@ export default function Home() {
       {/* Skills Section */}
       <section id="skills" className="w-full max-w-4xl px-6 py-20 border-t border-white/5">
         <h3 className="text-sm font-black text-white/40 mb-10 uppercase tracking-[0.3em]">skills</h3>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-12">
-          <div>
-            <h4 className="text-xs font-bold text-zinc-500 mb-6 uppercase tracking-widest">tech skills</h4>
-            <div className="flex flex-wrap gap-2">
-              {techSkills.map((skill) => (
-                <Badge key={skill} variant="outline" className="bg-white/[0.03] border-white/5 text-zinc-400 hover:text-white hover:bg-white/10 transition-colors px-3 py-1 text-[12px] rounded-sm">
-                  {skill}
-                </Badge>
-              ))}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-x-12 gap-y-10">
+          {skills.map((group) => (
+            <div key={group.name}>
+              <h4 className="text-xs font-bold text-zinc-500 mb-6 uppercase tracking-widest">{group.name}</h4>
+              <div className="flex flex-wrap gap-2">
+                {group.items.map((skill) => (
+                  <Badge key={skill} variant="outline" className="bg-white/[0.03] border-white/5 text-zinc-400 hover:text-white hover:bg-white/10 transition-colors px-3 py-1 text-[12px] rounded-sm">
+                    {skill}
+                  </Badge>
+                ))}
+              </div>
             </div>
-          </div>
-          <div>
-            <h4 className="text-xs font-bold text-zinc-500 mb-6 uppercase tracking-widest">soft skills</h4>
-            <div className="flex flex-wrap gap-2">
-              {softSkills.map((skill) => (
-                <Badge key={skill} variant="outline" className="bg-white/[0.03] border-white/5 text-zinc-400 px-3 py-1 text-[12px] rounded-sm">
-                  {skill}
-                </Badge>
-              ))}
-            </div>
-          </div>
+          ))}
         </div>
       </section>
 
@@ -135,7 +123,7 @@ export default function Home() {
           <a href="https://github.com/costitza" target="_blank" className="text-zinc-500 hover:text-white transition-all transform hover:scale-110">
             <Github className="w-8 h-8" />
           </a>
-          <a href="https://www.linkedin.com/in/raul-ababei-28221838b/" target="_blank" className="text-zinc-500 hover:text-white transition-all transform hover:scale-110">
+          <a href="https://www.linkedin.com/in/raul-ababei/" target="_blank" className="text-zinc-500 hover:text-white transition-all transform hover:scale-110">
             <Linkedin className="w-8 h-8" />
           </a>
           <a href="mailto:ababeiraul13@gmail.com" className="text-zinc-500 hover:text-white transition-all transform hover:scale-110">

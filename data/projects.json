@@ -1,8 +1,449 @@
 [
     {
+        "title": "AdReverse AI",
+        "category": "Software",
+        "description": "Looks at your competitors' ads, explains why they work and drafts ideas for yours.",
+        "link": "adreverse",
+        "image": "/resources/adreverse.png",
+        "content": [
+            {
+                "heading": "introduction",
+                "text": "AdReverse AI is an end-to-end competitive intelligence and counter-advertising engine built during the ITFest Adobe 12-hour Hackathon. Designed for performance marketers and direct-to-consumer (DTC) brands, it automates the traditional weeks-long creative audit into an autonomous, real-time pipeline that deconstructs competitor scaling strategies and generates production-ready counter-campaigns in seconds.",
+                "subtext": "Instead of static spreadsheets, the system crawls live competitor creatives across Meta and TikTok, pinpoints their underlying psychological mechanisms and offer weaknesses, and synthesizes high-converting counter-ads complete with frame-by-frame UGC creator scripts."
+            },
+            {
+                "heading": "architecture & monorepo structure",
+                "text": "AdReverse is built as a contract-first monorepo, enforcing strict type safety across both frontend and backend layers via a centralized contracts package in /shared.",
+                "code": "adreverse/\n├── shared/         # Single source of truth: TypeScript data contracts & mock fixtures\n│   └── types.ts    # CamelCase interfaces shared across Next.js and FastAPI\n├── back/           # Asynchronous Python FastAPI backend\n│   ├── app/\n│   │   ├── routers/   # REST endpoints (brand, discovery, ads, campaign)\n│   │   ├── schemas/   # Pydantic V2 domain models with CamelModel aliases\n│   │   └── services/  # AI inference, LangChain orchestrator, Supabase persistence\n│   └── main.py     # FastAPI entrypoint\n└── front/          # Next.js 16 App Router frontend\n    └── src/\n        ├── app/        # App Router pages (/ and /dashboard) & Clerk auth\n        └── components/ # 4-Step workflow modules (Onboarding, Radar, Analysis, Studio)",
+                "subtext": "By maintaining strict camelCase properties in all Pydantic schemas and TypeScript models, JSON payloads serialize seamlessly between Next.js client components and FastAPI endpoints without manual field translation."
+            },
+            {
+                "heading": "the ai pipeline: from live crawl to synthesis",
+                "text": "The core of AdReverse is a reactive, multi-stage AI workflow engineered for low-latency market analysis and high-fidelity creative synthesis. The architecture links live web scraping with parallelized LLM reasoning across four distinct phases:",
+                "list": [
+                    "1. Real-time Ingestion (Jina Reader & Tavily API): When a brand domain is onboarded, Jina Reader (https://r.jina.ai/) strips boilerplate HTML to extract clean markdown, while Tavily Search API runs targeted search queries across live Meta Ad Library and SERP records.",
+                    "2. Competitor Radar & Market Discovery: Tavily web context is fed into LangChain's structured output model (Pydantic V2), identifying top rivals, market share tiers (dominant, challenger, niche), active channels, and opportunity gaps.",
+                    "3. Concurrent Ad Deconstruction (asyncio.gather): Active competitor creatives are scraped and processed simultaneously across asynchronous worker pools, deconstructing hooks, emotional triggers, and vulnerability gaps in parallel.",
+                    "4. Multi-Angle Counter-Campaign Synthesis: Once vulnerabilities are extracted, concurrent LLM workers synthesize three distinct counter-campaign angles (Direct Comparison, Problem Agitation, Social Proof) alongside frame-by-frame UGC storyboards in under 3.5 seconds."
+                ]
+            },
+            {
+                "heading": "competitor radar & market discovery",
+                "text": "The discovery engine continuously scans the target vertical. It retrieves active competitors, quantifies their market share tier, and computes an Estimated Reach Score (0–100%) alongside active media channels across Meta, Instagram, and TikTok.",
+                "subtext": "The platform analyzes cross-channel competitor saturation to uncover blind spots and opportunity gaps before generating ad counter-attacks.",
+                "image": "/resources/adreverse_competition.png"
+            },
+            {
+                "heading": "concurrent ad scraping & reverse-engineering",
+                "text": "Rather than evaluating ads sequentially, the Ad Breakdown engine uses Python's asyncio.gather to dispatch independent extraction tasks for every creative unit in parallel. Each ad is dissected through a rigorous performance marketing lens:",
+                "list": [
+                    "3-Second Hook Extraction: Identifies whether the opening leverages a bold statement, pattern interrupt, or problem agitation.",
+                    "Psychological Mechanism: Analyzes how the competitor promises resolution (e.g. proprietary formulations, speed, convenience).",
+                    "Offer Structure: Parses pricing, bundle incentives, guarantees, or hidden fees.",
+                    "Vulnerability Gap Mining: Exposes strategic flaws (such as unverified claims, subscription lock-ins, or premium markups) ready for targeted counter-messaging."
+                ],
+                "code": "# Parallel ad deconstruction in back/app/services/ads_service.py\nasync def _deconstruct_ad(ad: CompetitorAd) -> AdAnalysisResult:\n    prompt = f\"\"\"Deconstruct competitor ad for {competitor_name}:\nHeadline: {ad.headline}\nCopy: {ad.ad_copy}\nPlatform: {ad.platform}\nExtract: hook, hookType, painPoint, mechanism, offerStructure, vulnerabilityGap, effectivenessScore.\"\"\"\n    res = await llm.ainvoke(prompt)\n    breakdown = AdBreakdown.model_validate(json.loads(extract_json(res)))\n    return AdAnalysisResult(ad=ad, breakdown=breakdown, analysed_at=now_iso)\n\n# Dispatch all creatives concurrently\ntasks = [_deconstruct_ad(ad) for ad in ads_to_analyse]\nanalyses: List[AdAnalysisResult] = await asyncio.gather(*tasks)",
+                "image": "/resources/adreverse_ads.png"
+            },
+            {
+                "heading": "multi-angle campaign synthesis & ugc storyboards",
+                "text": "Once competitor vulnerabilities are identified, the Campaign Studio synthesizes counter-strategies across three distinct psychological angles concurrently: Direct Comparison, Problem Agitation, and Social Proof.",
+                "code": "# back/app/services/campaign_service.py\ntasks = [\n    _generate_angle_campaign(angle)\n    for angle in [\"direct_comparison\", \"problem_agitation\", \"social_proof_reviews\"]\n]\nresults = await asyncio.gather(*tasks, return_exceptions=True)\n\nfor campaign, strategy in results:\n    generated_campaigns.append(campaign)\n    adaptation_strategies.append(strategy)",
+                "subtext": "Running angle generation concurrently dropped full campaign synthesis latency from 90+ seconds down to under 3.5 seconds."
+            },
+            {
+                "heading": "fault-tolerant tiered inference pipeline",
+                "text": "To guarantee reliability and eliminate downtime during intense hackathon demos or production spikes, AdReverse employs a multi-tier fallback pipeline with LangChain. Requests route first to ultra-low latency Groq models and automatically cascade to Google Gemini if rate limits occur.",
+                "code": "# back/app/services/ai_service.py\ndef get_llm():\n    primary = ChatGroq(\n        model=\"openai/gpt-oss-20b\",\n        api_key=settings.GROQ_API_KEY.strip(),\n        temperature=0.2,\n        timeout=15,\n    )\n    fallback_models = [\n        ChatGroq(model=\"openai/gpt-oss-120b\", timeout=15),\n        ChatGroq(model=\"qwen/qwen3.8-27b\", timeout=15),\n        ChatGoogleGenerativeAI(model=\"gemini-3.5-flash-lite\", timeout=15),\n        ChatGoogleGenerativeAI(model=\"gemini-3.8-flash\", timeout=15),\n    ]\n    return primary.with_fallbacks(fallback_models)",
+                "subtext": "Primary inference runs on Groq in ~0.3s, cascading down to secondary models and Google Gemini without throwing 500 errors to the client."
+            },
+            {
+                "heading": "frame-by-frame ugc storyboard engine",
+                "text": "The final deliverable bridges AI strategy with real-world production. For every campaign angle, the studio generates an actionable UGC storyboard formatted specifically for TikTok and 9:16 Instagram Reels.",
+                "code": "// Frame-by-frame storyboard structure from /shared/types.ts\nexport interface UgcStoryboardFrame {\n  second: number;          // e.g. 0, 3, 7, 15\n  visualFrame: string;     // Creator action, split-screen comparison, b-roll\n  audioScript: string;     // Spoken voiceover or direct-to-camera hook\n  textOverlay?: string;    // Punchy on-screen caption hook\n  transitionNote?: string; // Quick cut, zoom punch-in, match cut\n}",
+                "subtext": "Includes precise time-stamps, visual directions, audio scripts, and transition cues, enabling creators to film counter-ads immediately without additional scriptwriting."
+            },
+            {
+                "heading": "tech stack",
+                "list": [
+                    "Frontend: Next.js 16 (App Router), Turbopack, React 19, Tailwind CSS, Radix UI Primitives, Lucide Icons.",
+                    "Backend: FastAPI (Python 3.12, fully async), Pydantic V2 with CamelModel serialization.",
+                    "AI & Orchestration: Groq (ultra-low latency inference), LangChain with multi-cloud fallbacks (Google Gemini), Tavily Search API, Jina Reader.",
+                    "Database & Auth: Supabase (PostgreSQL with JSONB caching <50ms), Clerk Authentication (Multi-brand vaults & user isolation)."
+                ]
+            },
+            {
+                "heading": "conclusion",
+                "text": "Built under the pressure of a 12-hour hackathon at ITFest Adobe, AdReverse AI proves how autonomous multi-agent pipelines and contract-first architecture can democratize competitive intelligence. By bridging raw web crawling, psychological hook deconstruction, and instant creative synthesis, it gives brands an unfair advantage in performance marketing."
+            },
+            {
+                "heading": "explore more",
+                "links": [
+                    {
+                        "label": "View on GitHub",
+                        "url": "https://github.com/costitza/adreverse"
+                    }
+                ]
+            }
+        ]
+    },
+    {
+        "title": "PolERo",
+        "category": "Machine Learning",
+        "description": "Fine-tuned BERT models that spot dodged questions. Made for WAICC 2026, where we placed 10th.",
+        "link": "polero",
+        "image": "/resources/polero_pipeline.png",
+        "cardImage": "/resources/polero_cover.jpg",
+        "content": [
+            {
+                "heading": "what it is",
+                "text": "PolERo was the task at WAICC 2026, an international Nitro NLP hackathon where my team placed 10th. You get questions and answers from interviews with Romanian presidents, and the model has to say whether the question was actually answered.",
+                "subtext": "A made-up example: \"Will you raise taxes next year?\" \"What matters most to me is that Romanians live better.\" It sounds like an answer, but it isn't one."
+            },
+            {
+                "heading": "the labels",
+                "text": "There were two things to predict for every answer: how clear it was, and what kind of answer it was. The nine specific labels fit into the three general ones:",
+                "list": [
+                    "Clear reply: explicit.",
+                    "Ambivalent: implicit, general, partial, dodging or deflection.",
+                    "Clear non-reply: declining to answer, claiming ignorance or asking for clarification."
+                ],
+                "subtext": "The hard part is the middle group. Even for a person, it's not always obvious where dodging ends and deflection begins."
+            },
+            {
+                "heading": "giving the model some context",
+                "text": "An answer on its own doesn't say much. Interviews have follow-up questions, and \"what about the second part?\" makes no sense if you can't see the first. So I used pandas to sort each interview back into order and put the previous question next to the current one, along with who was speaking and where.",
+                "code": "if q_prev:\n    q_str = (\n        f\"[{pres} | {ctx}] Intrebare anterioara: {q_prev} \"\n        f\"| Intrebare curenta: {q_curr}\"\n    )\nelse:\n    q_str = f\"[{pres} | {ctx}] Intrebare: {q_curr}\"",
+                "subtext": "I also cleaned up the Romanian letters. Some texts used the old ş and ţ with a cedilla, which the model sees as different characters from ș and ț."
+            },
+            {
+                "heading": "translating the rare cases",
+                "text": "Some labels had very few examples, and the score was macro F1, so a rare label counted as much as a common one. The model could do well on the common ones and still lose a lot of points.",
+                "list": [
+                    "I found QEvasion, an English dataset with the same labels, made from interviews with US presidents.",
+                    "I took up to 250 examples for each of the five labels I wanted more of, such as clarification, claiming ignorance and declining to answer.",
+                    "I translated the questions and answers into Romanian with opus-mt-en-ro, a translation model from Hugging Face.",
+                    "Then I put them in the same format as the contest data and mixed them into the training set."
+                ],
+                "code": "qev = load_dataset(\n    \"ailsntua/QEvasion\", split=\"train\"\n).to_pandas()\n\nqev_rare = (\n    qev[qev[\"evasion_label\"].isin(RARE_CLASSES)]\n    .groupby(\"evasion_label\")\n    .head(250)\n    .reset_index(drop=True)\n)\n\nmt_name = \"Helsinki-NLP/opus-mt-en-ro\"\nmt_tok = AutoTokenizer.from_pretrained(mt_name)\nmt_model = AutoModelForSeq2SeqLM.from_pretrained(mt_name)\nmt_model = mt_model.cuda().eval()\n\nqev_rare[\"interview_question\"] = translate_batch(\n    qev_rare[\"interview_question\"].tolist(), max_len=128)\nqev_rare[\"interview_answer\"] = translate_batch(\n    qev_rare[\"interview_answer\"].tolist(), max_len=256)",
+                "subtext": "The translated examples were used only for training. I always checked the model on the original Romanian interviews, otherwise I'd be measuring how well it reads translations."
+            },
+            {
+                "heading": "fine-tuning",
+                "text": "I started from BERT models already trained on Romanian and fine-tuned them with Hugging Face Transformers. For most experiments I used 5-fold cross-validation: train on four fifths of the data, check on the rest, then switch until every example has been checked once.",
+                "code": "model = AutoModelForSequenceClassification.from_pretrained(\n    \"dumitrescustefan/bert-base-romanian-cased-v1\",\n    num_labels=9,\n)\n\nargs = TrainingArguments(\n    output_dir=out_dir,\n    num_train_epochs=3,\n    learning_rate=3e-5,\n    per_device_train_batch_size=16,\n    fp16=True,\n    load_best_model_at_end=True,\n    metric_for_best_model=\"combined\",\n    # ...\n)",
+                "subtext": "The model only learns the nine specific labels. To get the general one, I add up the probabilities of the labels in each group."
+            },
+            {
+                "heading": "when the answer is too long",
+                "text": "These BERT models read at most 512 tokens, and presidents can talk for longer than that. At first I kept the start and the end of each answer and cut the middle. Later we split long answers into overlapping windows, ran each one through the model and averaged the results.",
+                "code": "chunk_emb = torch.cat([cls_tok, mean_tok], dim=-1)\nchunk_emb = chunk_emb.view(B, C, -1)\n\n# average only the windows that have text in them\nc_mask = chunk_mask.unsqueeze(-1).float()\ndoc_sum = (chunk_emb * c_mask).sum(dim=1)\ndoc_repr = doc_sum / c_mask.sum(dim=1).clamp(min=1.0)",
+                "subtext": "The Trainer from Hugging Face isn't made for this, so this version has its own model class and training loop in PyTorch."
+            },
+            {
+                "heading": "putting the models together",
+                "text": "Different models get different things wrong, so in the end we combined several of them:",
+                "list": [
+                    "A larger model, RoBERT-large, looks at all nine labels.",
+                    "A second one is trained only on the six labels that get mixed up the most. If the first model thinks the question was answered at least in part, the second gets a bigger say.",
+                    "Each label has a small weight, chosen by trying values on the validation predictions. It helps the rare ones that the model is too shy to pick."
+                ]
+            },
+            {
+                "heading": "explore more",
+                "links": [
+                    {
+                        "label": "Contest code",
+                        "url": "https://github.com/costitza/learnai/tree/main/nitronlp/waicc2026"
+                    },
+                    {
+                        "label": "Other NLP notebooks",
+                        "url": "https://github.com/costitza/learnai/tree/main/nitronlp"
+                    },
+                    {
+                        "label": "QEvasion dataset",
+                        "url": "https://huggingface.co/datasets/ailsntua/QEvasion"
+                    }
+                ]
+            }
+        ]
+    },
+    {
+        "title": "RippleTrace",
+        "category": "Software",
+        "description": "Builds a graph from news and SEC filings to show how one company's problem reaches others.",
+        "link": "rippletrace",
+        "image": "/resources/landingpage.PNG",
+        "content": [
+            {
+                "heading": "overview",
+                "text": "RippleTrace is a specialized Graph Retrieval-Augmented Generation (GraphRAG) platform designed to map and quantify 'ripple effects' in global financial markets. It transforms unstructured news and dense regulatory filings into a structured Neo4j Knowledge Graph to uncover non-obvious dependencies."
+            },
+            {
+                "heading": "technical architecture",
+                "text": "The system follows a 'Source-to-Graph-to-Inference' pipeline, optimized for low-latency financial intelligence:",
+                "list": [
+                    "Data Ingestion: High-throughput crawlers for Alpaca/Yahoo Finance and a specialized SEC 10-K 'Risk Factor' parser via sec-api.",
+                    "Graph Database: Neo4j acts as the primary source of truth, storing entities and high-dimensional relationships.",
+                    "Backend Engine: FastAPI with a modern lifespan architecture for efficient database connection pooling.",
+                    "Frontend: Next.js 15+ application utilizing react-force-graph for interactive supply chain visualization."
+                ],
+                "image": "/resources/dashboard.PNG"
+            },
+            {
+                "heading": "tiered model strategy",
+                "text": "RippleTrace employs a dual-model approach to balance speed and reasoning depth:",
+                "list": [
+                    "Llama 3.1 8B (Instant): Processes real-time news articles, prioritizing high throughput for daily event extraction.",
+                    "Llama 3.3 70B (Versatile): Leveraged for deep reasoning on SEC 10-K filings, where a large context window and complex entity resolution are required to parse dense legal language.",
+                    "Groq Inference: All extractions utilize ChatGroq for sub-second LLM response times."
+                ]
+            },
+            {
+                "heading": "knowledge graph ontology",
+                "text": "The system utilizes a custom financial ontology in src/extractor.py, moving beyond simple NER to risk-aware graph extraction:",
+                "list": [
+                    "Specialized Entities: Risk_Event (disasters, strikes), Raw_Material, Product, Financial_Metric, and Market_Index.",
+                    "Directed Relationships: VULNERABLE_TO / EXPOSED_TO (future risk mapping), IMPACTS_METRIC (linkage to quantitative data), and SUPPLIES / DEPENDS_ON (vertical supply chain backbone).",
+                    "Data Lineage: Every entity is connected to its source via a REPORTS_ON relationship, providing perfect traceability from a graph node back to the original article snippet."
+                ],
+                "image": "/resources/graph.PNG"
+            },
+            {
+                "heading": "graph database visualization",
+                "text": "The extracted knowledge is persisted in a Neo4j instance, enabling complex multi-hop queries to trace risk propagation through the global supply chain.",
+                "image": "/resources/rippletracedb.png"
+            },
+            {
+                "heading": "graphrag & traversal logic",
+                "text": "Instead of standard vector search, RippleTrace uses structural graph traversal for deterministic context retrieval:",
+                "list": [
+                    "2-Hop Neighborhoods: The API retrieves subgraphs centered around a ticker, filtering out 'Region' nodes to eliminate network noise while maintaining supply chain context.",
+                    "Structural Reasoning: The risk-assessment endpoint identifies exact dependency chains (e.g., 'Port Strike' -> 'Semi-conductor Plant' -> 'Tech Ticker') to feed the LLM hallucination-free context.",
+                    "Path Normalization: Custom Python logic in the API layer handles path reconstruction to ensure data integrity during complex multi-hop Cypher queries."
+                ]
+            },
+            {
+                "heading": "explore more",
+                "links": [
+                    {
+                        "label": "View Frontend Code",
+                        "url": "https://github.com/costitza/rippletrace/tree/main/frontend"
+                    },
+                    {
+                        "label": "View API & Backend Engine",
+                        "url": "https://github.com/costitza/rippletrace"
+                    }
+                ]
+            }
+        ]
+    },
+    {
+        "title": "DFA Extraction",
+        "category": "Machine Learning",
+        "description": "Training a small RNN, then working out the automaton it learned.",
+        "link": "dfa-extraction",
+        "image": "/resources/dfa_graph.png",
+        "content": [
+            {
+                "heading": "what it is",
+                "text": "I made this for my Formal Languages & Automata course. A neural network can learn a pattern, but you can't open it up and read the rule: all you see is a bunch of numbers. So I trained a small one on a pattern I already knew, then tried to get the rule back out as a DFA, the kind of automaton we draw in class.",
+                "subtext": "The nice part is that I know the right answer, so I can check whether the network really learned the rule or just something close to it."
+            },
+            {
+                "heading": "the pattern",
+                "text": "The strings are made of 0s and 1s, and the rule is that the 1s have to come in pairs. As a regular expression, that's (0*11)*0*.",
+                "list": [
+                    "0110 is valid: there is one pair of 1s.",
+                    "1111 is valid: two pairs, one after the other.",
+                    "010 isn't: the 1 is alone.",
+                    "0111 isn't: there is a pair, but the third 1 is left over."
+                ]
+            },
+            {
+                "heading": "training the RNN",
+                "text": "I generated 1500 different strings of up to 15 characters, half of them valid and half not. If I had picked them at random, almost all of the long ones would have been invalid, and the network could have just said no every time.",
+                "code": "class SimpleRNN(nn.Module):\n    def __init__(self, hidden_size=10):\n        super().__init__()\n        self.rnn = nn.RNN(2, hidden_size, batch_first=True)\n        self.fc = nn.Linear(hidden_size, 1)\n        self.sigmoid = nn.Sigmoid()",
+                "subtext": "It has only 10 hidden units. It reads the string one character at a time, and at the end it says how likely the string is to be valid. After 200 epochs it got about 99.9% of the training strings right."
+            },
+            {
+                "heading": "asking it questions",
+                "text": "To find the rule I used Angluin's L* algorithm, from the AALpy library. It never looks inside the network, it only asks questions about it:",
+                "list": [
+                    "Membership: \"do you accept this string?\" From enough answers, L* can tell which beginnings behave the same way, and each group becomes a state.",
+                    "Equivalence: \"is this automaton the same as you?\" The network can't answer that directly, so I try random strings on both and look for one where they disagree.",
+                    "If there is one, L* learns from it, adds what was missing and tries again."
+                ],
+                "code": "class RNNSUL(SUL):\n    def __init__(self, model):\n        super().__init__()\n        self.model = model\n        self.current_seq = \"\"\n\n    def pre(self):\n        self.current_seq = \"\"\n\n    def step(self, letter):\n        if letter is None: return False\n        self.current_seq += str(letter)\n        with torch.no_grad():\n            pred = self.model(to_tensor(self.current_seq))\n            return pred.item() > 0.5\n\n\neq_oracle = RandomWMethodEqOracle(\n    alphabet, sul, walks_per_state=20, walk_len=10)\n\nres = run_Lstar(\n    alphabet, sul, eq_oracle, automaton_type=\"dfa\")"
+            },
+            {
+                "heading": "what came out",
+                "text": "L* needed three rounds. Its first guess had two states, the next one three, and the last one four. At that point it found no more strings where it disagreed with the network. This is how to read the picture at the top:",
+                "list": [
+                    "s0 is the start, before reading anything.",
+                    "s1 is the good state, with the double circle: so far, all the 1s are in pairs.",
+                    "s2 is waiting: it has seen one 1 and needs another.",
+                    "s3 is a dead end. A 1 was left alone, and nothing that comes after can fix it."
+                ],
+                "subtext": "The rule itself needs only three states. The fourth is there because my code rejects the empty string, so the start can't share a state with s1. I liked that the automaton showed me that."
+            },
+            {
+                "heading": "explore more",
+                "links": [
+                    {
+                        "label": "Open the notebook",
+                        "url": "https://github.com/costitza/learnai/tree/main/dfa-extraction-rnn/demo.ipynb"
+                    },
+                    {
+                        "label": "AALpy",
+                        "url": "https://github.com/DES-Lab/AALpy"
+                    }
+                ]
+            }
+        ]
+    },
+    {
+        "title": ".flux",
+        "category": "Software",
+        "description": "Syncs your GitHub repos and calls so you can ask about them out loud.",
+        "link": "dotflux",
+        "image": "/resources/dotflux_landing.png",
+        "content": [
+            {
+                "heading": "introduction",
+                "text": ".flux is an engineering intelligence platform designed to centralize the fragmented context of software development. Created by me and Tisca Catalin during the \"AI Thinkerers\" Hackathon in Bucharest (organized by ElevenLabs), this project secured 4th place in the local competition.",
+                "subtext": "The platform ingests signals from GitHub repositories, pull requests, and voice meetings into a unified Convex database, allowing AI agents to analyze the \"pulse\" of an engineering team."
+            },
+            {
+                "heading": "the problem & solution",
+                "text": "Engineering context is often scattered across code, chat logs, and call notes. AI agents typically act blindly without access to this historical data. .flux solves this by creating a \"God mode\" context layer. It captures:",
+                "list": [
+                    "Code Metadata: PRs, commits, and file changes via GitHub.",
+                    "Human Context: Voice calls and architectural decisions via ElevenLabs.",
+                    "Team Dynamics: Contributor roles and seniority inferred from code complexity."
+                ]
+            },
+            {
+                "heading": "agentic workflow",
+                "text": "Unlike simple CI/CD scripts, .flux employs autonomous agents to reason about the data:",
+                "list": [
+                    "The Analyst (PRAnalyzer): Proactively monitors PRs to assess risk levels (Low to Critical) and impact radius without human intervention.",
+                    "The Profiler (ContributorProfiler): Analyzes commit history to infer if a contributor is a \"Frontend Junior\" or \"Backend Lead\".",
+                    "The Scribe (Meeting Listener): Uses ElevenLabs Scribe v1 to Transcribe engineering calls and extract actionable TODOs linked to specific files."
+                ]
+            },
+            {
+                "heading": "voice intelligence",
+                "text": "The crown jewel of the project is the RepoAssistant Agent. It allows engineers to literally \"talk\" to their codebase. Using ElevenLabs Multilingual v2 for speech-out and the Vercel AI SDK for orchestration, users can ask questions like \"What is the risk level of the last 3 PRs?\" or \"Who owns the payment infrastructure?\" and receive a spoken, context-aware answer."
+            },
+            {
+                "heading": "technical implementation",
+                "text": "The project utilizes a modern, real-time stack to support agentic behavior. Here is a snippet showing how we handle text-to-speech generation in the API:",
+                "code": "// api/speak/route.ts\nconst { audio } = await generateSpeech({\n  model: elevenlabs.speech(modelId),\n  text,\n});\n\nconst arrayBuffer = audio.uint8Array.buffer as ArrayBuffer;\nconst blob = new Blob([arrayBuffer], { type: \"audio/mpeg\" });\n\nreturn new Response(blob, {\n  status: 200,\n  headers: { \"Content-Type\": \"audio/mpeg\" },\n});"
+            },
+            {
+                "heading": "tech stack",
+                "list": [
+                    "Frontend: Next.js 16 (App Dir), React 19, Tailwind CSS v4, Shadcn UI.",
+                    "Backend & DB: Convex (Real-time database and scheduled functions).",
+                    "AI & Agents: Vercel AI SDK, OpenAI, ElevenLabs (STT & TTS).",
+                    "Auth & Tools: Clerk Authentication, Octokit (GitHub API)."
+                ]
+            },
+            {
+                "heading": "conclusion",
+                "text": ".flux moves beyond static dashboards. By combining deep code analysis with voice intelligence, it creates a living, breathing interface for software engineering teams. It transforms raw metadata into actionable insights, bridging the gap between what the code says and what the team intends."
+            },
+            {
+                "heading": "explore more",
+                "links": [
+                    {
+                        "label": "View on Github",
+                        "url": "https://github.com/costitza/dotflox"
+                    },
+                    {
+                        "label": "AI Tinkerers Hackathon Entry",
+                        "url": "https://bucharest.aitinkerers.org/hackathons/h_VnaDazfvoi4/entries/ht_eXQP5hndxUw"
+                    }
+                ]
+            }
+        ]
+    },
+    {
+        "title": "Benjamin Bot",
+        "category": "Software",
+        "description": "A bidding and trading bot for SAP's challenge at HackITall 2026.",
+        "link": "benjamin-bot",
+        "image": "/resources/spice_rush_intro.jpg",
+        "content": [
+            {
+                "heading": "the game",
+                "text": "At HackITall 2026, the SAP challenge was a game called The Spice Rush. About 20 teams play on the same map, and each one has a bot that buys outposts, stocks them with spice and sells it to the tribes nearby. Whoever is worth the most at the end wins.",
+                "subtext": "You can't touch anything once the match starts. The bot gets live events from the server and has to decide everything by itself, usually with only a couple of seconds per turn.",
+                "image": "/resources/spice_rush_map.jpg"
+            },
+            {
+                "heading": "how a match goes",
+                "text": "First comes the auction, where the bot bids for outposts. Each team can normally have two. After that the trading starts, and on every turn the bot has to buy stock and set its prices.",
+                "image": "/resources/spice_rush_phases.jpg",
+                "subtext": "Our team made several bots and played them against each other. Benjamin is the one I worked on, and it went through 11 versions."
+            },
+            {
+                "heading": "deciding how much to bid",
+                "text": "Before bidding, the bot estimates how much money an outpost could make during the match. It looks at how many people live around it, how many rivals share them and how much fits on the shelf. Then it finds the best price to sell at: low enough that people buy, but not so low that the shelf is empty right away.",
+                "code": "# best price if stock was unlimited\np_unconstrained = 0.5 * (res_p + c_eff)\n# price at which demand just fits the shelf\np_clear = res_p * max(\n    0.0, 1.0 - shelf_cap / max(1e-6, raw_demand))\n\np_star = max(p_unconstrained, p_clear)\np_star = max(c_eff + 0.5, min(res_p - 0.5, p_star))\n\nsales_cap = min(\n    shelf_cap,\n    raw_demand * max(0.0, 1.0 - p_star / res_p))\nprofit_per_tick = (p_star - c_eff) * sales_cap\nnpvs[sid] = max(0.0, profit_per_tick) * ticks_eff",
+                "subtext": "The plan is to spend most of the money on one really good outpost, then grab a cheap second one, keeping a bit aside for the first stock. An outpost near one we already have is worth less, since we'd be stealing our own customers."
+            },
+            {
+                "heading": "bidding at the last moment",
+                "text": "If you bid early, everyone has time to answer. So the bot measures how long its messages take to reach the server, syncs its clock and sends the bid about 300 milliseconds before the round closes. It also makes the amount a bit random, because other bots tend to like round numbers."
+            },
+            {
+                "heading": "setting prices",
+                "text": "Price changes more than one sale. If you're cheaper than your neighbours, your rating goes up and you get more customers later. If you run out of stock, it goes down. So the cheapest or the most expensive price right now isn't always the best one.",
+                "code": "# simplified\nbeam = [(0.0, initial, None)]\n\nfor depth in range(horizon):          # 5 turns ahead\n    next_beam = []\n    for _, state, first_price in beam:\n        for p in candidate_prices(state):\n            nxt = simulate_store_tick(\n                state, zones, p, params)\n            score = (store_net_worth(nxt, params)\n                     + rating_value(nxt))\n            first = first_price or p\n            next_beam.append((score, nxt, first))\n\n    next_beam.sort(key=lambda x: x[0], reverse=True)\n    beam = next_beam[:beam_width]     # keep the best 6\n\nbest_price = beam[0][2]",
+                "subtext": "I rewrote the rules of the game as a small simulator, so the bot can try out prices before using one. It looks five turns ahead, keeps only the best six options at each step, and plays the first price from the winner. This is called beam search."
+            },
+            {
+                "heading": "guessing what rivals charge",
+                "text": "The server doesn't always show the prices of other teams, but it gives them away: your rating moves depending on how your price compares to the average around you. Since I know the formula, I can turn it around and work out that average.",
+                "code": "# take out the part that comes from stock\nrating_change = new_rating - prev_rating\nobserved_price_adj = rating_change - fulfillment_adj\n\nratio = observed_price_adj / delta_scale\nratio = max(-0.35, min(0.35, ratio))\n\ninferred = your_price / (1.0 - ratio)\nreturn 0.5 * inferred + 0.5 * prev_est_zone_avg"
+            },
+            {
+                "heading": "buying stock",
+                "text": "Stock comes from contracts that you pay for in advance, and every team shares the same suppliers. Buy too little and you run out, buy too much and it doesn't fit, or you have no cash left for the next one. The last versions plan this for both outposts at once, up to 30 turns ahead, as a linear program solved with HiGHS:",
+                "list": [
+                    "A shelf can't hold more than its capacity.",
+                    "A supplier can't deliver more than it has left.",
+                    "Cash can't go below a safe limit on any turn.",
+                    "Within those limits, get as much money as possible by the end."
+                ],
+                "subtext": "It makes the whole plan, but only places the orders for the current turn. On the next turn it plans again, because by then the rivals have moved too. If the solver isn't available, it falls back to the simpler rules from version 8."
+            },
+            {
+                "heading": "the rust version",
+                "text": "Trying thousands of possibilities in Python takes time, and here being late is the same as being wrong. In version 9 I moved the heavy parts to Rust and called them from Python with PyO3: the simulator, the price search and a part that plays out the auction thousands of times on several threads.",
+                "subtext": "Version 11 went back to Python with the HiGHS planner. Versions 9 and 11 were the best two I had."
+            },
+            {
+                "heading": "explore more",
+                "links": [
+                    {
+                        "label": "Benjamin's code",
+                        "url": "https://github.com/costitza/hackitall-undefined/tree/main/benjamin"
+                    },
+                    {
+                        "label": "Full repository",
+                        "url": "https://github.com/costitza/hackitall-undefined"
+                    }
+                ]
+            }
+        ]
+    },
+    {
         "title": "Quest",
         "category": "Robotics",
-        "description": "Innovative robotics project combining a drone with a rover.",
+        "description": "A rescue robot that drives like a rover and unfolds into a drone.",
         "link": "quest",
         "image": "/resources/rover.jpeg",
         "content": [
@@ -113,306 +554,9 @@
         ]
     },
     {
-        "title": "AdReverse AI",
-        "category": "Software",
-        "description": "Autonomous competitor ad reverse-engineering and UGC counter-campaign synthesis studio.",
-        "link": "adreverse",
-        "image": "/resources/adreverse.png",
-        "content": [
-            {
-                "heading": "introduction",
-                "text": "AdReverse AI is an end-to-end competitive intelligence and counter-advertising engine built during the ITFest Adobe 12-hour Hackathon. Designed for performance marketers and direct-to-consumer (DTC) brands, it automates the traditional weeks-long creative audit into an autonomous, real-time pipeline that deconstructs competitor scaling strategies and generates production-ready counter-campaigns in seconds.",
-                "subtext": "Instead of static spreadsheets, the system crawls live competitor creatives across Meta and TikTok, pinpoints their underlying psychological mechanisms and offer weaknesses, and synthesizes high-converting counter-ads complete with frame-by-frame UGC creator scripts."
-            },
-            {
-                "heading": "architecture & monorepo structure",
-                "text": "AdReverse is built as a contract-first monorepo, enforcing strict type safety across both frontend and backend layers via a centralized contracts package in /shared.",
-                "code": "adreverse/\n├── shared/         # Single source of truth: TypeScript data contracts & mock fixtures\n│   └── types.ts    # CamelCase interfaces shared across Next.js and FastAPI\n├── back/           # Asynchronous Python FastAPI backend\n│   ├── app/\n│   │   ├── routers/   # REST endpoints (brand, discovery, ads, campaign)\n│   │   ├── schemas/   # Pydantic V2 domain models with CamelModel aliases\n│   │   └── services/  # AI inference, LangChain orchestrator, Supabase persistence\n│   └── main.py     # FastAPI entrypoint\n└── front/          # Next.js 16 App Router frontend\n    └── src/\n        ├── app/        # App Router pages (/ and /dashboard) & Clerk auth\n        └── components/ # 4-Step workflow modules (Onboarding, Radar, Analysis, Studio)",
-                "subtext": "By maintaining strict camelCase properties in all Pydantic schemas and TypeScript models, JSON payloads serialize seamlessly between Next.js client components and FastAPI endpoints without manual field translation."
-            },
-            {
-                "heading": "the ai pipeline: from live crawl to synthesis",
-                "text": "The core of AdReverse is a reactive, multi-stage AI workflow engineered for low-latency market analysis and high-fidelity creative synthesis. The architecture links live web scraping with parallelized LLM reasoning across four distinct phases:",
-                "list": [
-                    "1. Real-time Ingestion (Jina Reader & Tavily API): When a brand domain is onboarded, Jina Reader (https://r.jina.ai/) strips boilerplate HTML to extract clean markdown, while Tavily Search API runs targeted search queries across live Meta Ad Library and SERP records.",
-                    "2. Competitor Radar & Market Discovery: Tavily web context is fed into LangChain's structured output model (Pydantic V2), identifying top rivals, market share tiers (dominant, challenger, niche), active channels, and opportunity gaps.",
-                    "3. Concurrent Ad Deconstruction (asyncio.gather): Active competitor creatives are scraped and processed simultaneously across asynchronous worker pools, deconstructing hooks, emotional triggers, and vulnerability gaps in parallel.",
-                    "4. Multi-Angle Counter-Campaign Synthesis: Once vulnerabilities are extracted, concurrent LLM workers synthesize three distinct counter-campaign angles (Direct Comparison, Problem Agitation, Social Proof) alongside frame-by-frame UGC storyboards in under 3.5 seconds."
-                ]
-            },
-            {
-                "heading": "competitor radar & market discovery",
-                "text": "The discovery engine continuously scans the target vertical. It retrieves active competitors, quantifies their market share tier, and computes an Estimated Reach Score (0–100%) alongside active media channels across Meta, Instagram, and TikTok.",
-                "subtext": "The platform analyzes cross-channel competitor saturation to uncover blind spots and opportunity gaps before generating ad counter-attacks.",
-                "image": "/resources/adreverse_competition.png"
-            },
-            {
-                "heading": "concurrent ad scraping & reverse-engineering",
-                "text": "Rather than evaluating ads sequentially, the Ad Breakdown engine uses Python's asyncio.gather to dispatch independent extraction tasks for every creative unit in parallel. Each ad is dissected through a rigorous performance marketing lens:",
-                "list": [
-                    "3-Second Hook Extraction: Identifies whether the opening leverages a bold statement, pattern interrupt, or problem agitation.",
-                    "Psychological Mechanism: Analyzes how the competitor promises resolution (e.g. proprietary formulations, speed, convenience).",
-                    "Offer Structure: Parses pricing, bundle incentives, guarantees, or hidden fees.",
-                    "Vulnerability Gap Mining: Exposes strategic flaws (such as unverified claims, subscription lock-ins, or premium markups) ready for targeted counter-messaging."
-                ],
-                "code": "# Parallel ad deconstruction in back/app/services/ads_service.py\nasync def _deconstruct_ad(ad: CompetitorAd) -> AdAnalysisResult:\n    prompt = f\"\"\"Deconstruct competitor ad for {competitor_name}:\nHeadline: {ad.headline}\nCopy: {ad.ad_copy}\nPlatform: {ad.platform}\nExtract: hook, hookType, painPoint, mechanism, offerStructure, vulnerabilityGap, effectivenessScore.\"\"\"\n    res = await llm.ainvoke(prompt)\n    breakdown = AdBreakdown.model_validate(json.loads(extract_json(res)))\n    return AdAnalysisResult(ad=ad, breakdown=breakdown, analysed_at=now_iso)\n\n# Dispatch all creatives concurrently\ntasks = [_deconstruct_ad(ad) for ad in ads_to_analyse]\nanalyses: List[AdAnalysisResult] = await asyncio.gather(*tasks)",
-                "image": "/resources/adreverse_ads.png"
-            },
-            {
-                "heading": "multi-angle campaign synthesis & ugc storyboards",
-                "text": "Once competitor vulnerabilities are identified, the Campaign Studio synthesizes counter-strategies across three distinct psychological angles concurrently: Direct Comparison, Problem Agitation, and Social Proof.",
-                "code": "# back/app/services/campaign_service.py\ntasks = [\n    _generate_angle_campaign(angle)\n    for angle in [\"direct_comparison\", \"problem_agitation\", \"social_proof_reviews\"]\n]\nresults = await asyncio.gather(*tasks, return_exceptions=True)\n\nfor campaign, strategy in results:\n    generated_campaigns.append(campaign)\n    adaptation_strategies.append(strategy)",
-                "subtext": "Running angle generation concurrently dropped full campaign synthesis latency from 90+ seconds down to under 3.5 seconds."
-            },
-            {
-                "heading": "fault-tolerant tiered inference pipeline",
-                "text": "To guarantee reliability and eliminate downtime during intense hackathon demos or production spikes, AdReverse employs a multi-tier fallback pipeline with LangChain. Requests route first to ultra-low latency Groq models and automatically cascade to Google Gemini if rate limits occur.",
-                "code": "# back/app/services/ai_service.py\ndef get_llm():\n    primary = ChatGroq(\n        model=\"openai/gpt-oss-20b\",\n        api_key=settings.GROQ_API_KEY.strip(),\n        temperature=0.2,\n        timeout=15,\n    )\n    fallback_models = [\n        ChatGroq(model=\"openai/gpt-oss-120b\", timeout=15),\n        ChatGroq(model=\"qwen/qwen3.8-27b\", timeout=15),\n        ChatGoogleGenerativeAI(model=\"gemini-3.5-flash-lite\", timeout=15),\n        ChatGoogleGenerativeAI(model=\"gemini-3.8-flash\", timeout=15),\n    ]\n    return primary.with_fallbacks(fallback_models)",
-                "subtext": "Primary inference runs on Groq in ~0.3s, cascading down to secondary models and Google Gemini without throwing 500 errors to the client."
-            },
-            {
-                "heading": "frame-by-frame ugc storyboard engine",
-                "text": "The final deliverable bridges AI strategy with real-world production. For every campaign angle, the studio generates an actionable UGC storyboard formatted specifically for TikTok and 9:16 Instagram Reels.",
-                "code": "// Frame-by-frame storyboard structure from /shared/types.ts\nexport interface UgcStoryboardFrame {\n  second: number;          // e.g. 0, 3, 7, 15\n  visualFrame: string;     // Creator action, split-screen comparison, b-roll\n  audioScript: string;     // Spoken voiceover or direct-to-camera hook\n  textOverlay?: string;    // Punchy on-screen caption hook\n  transitionNote?: string; // Quick cut, zoom punch-in, match cut\n}",
-                "subtext": "Includes precise time-stamps, visual directions, audio scripts, and transition cues, enabling creators to film counter-ads immediately without additional scriptwriting."
-            },
-            {
-                "heading": "tech stack",
-                "list": [
-                    "Frontend: Next.js 16 (App Router), Turbopack, React 19, Tailwind CSS, Radix UI Primitives, Lucide Icons.",
-                    "Backend: FastAPI (Python 3.12, fully async), Pydantic V2 with CamelModel serialization.",
-                    "AI & Orchestration: Groq (ultra-low latency inference), LangChain with multi-cloud fallbacks (Google Gemini), Tavily Search API, Jina Reader.",
-                    "Database & Auth: Supabase (PostgreSQL with JSONB caching <50ms), Clerk Authentication (Multi-brand vaults & user isolation)."
-                ]
-            },
-            {
-                "heading": "conclusion",
-                "text": "Built under the pressure of a 12-hour hackathon at ITFest Adobe, AdReverse AI proves how autonomous multi-agent pipelines and contract-first architecture can democratize competitive intelligence. By bridging raw web crawling, psychological hook deconstruction, and instant creative synthesis, it gives brands an unfair advantage in performance marketing."
-            },
-            {
-                "heading": "explore more",
-                "links": [
-                    {
-                        "label": "View on GitHub",
-                        "url": "https://github.com/costitza/adreverse"
-                    }
-                ]
-            }
-        ]
-    },
-    {
-        "title": "RippleTrace",
-        "category": "Software",
-        "description": "A Financial GraphRAG engine that predicts and visualizes global supply chain and market risks.",
-        "link": "rippletrace",
-        "image": "/resources/landingpage.PNG",
-        "content": [
-            {
-                "heading": "overview",
-                "text": "RippleTrace is a specialized Graph Retrieval-Augmented Generation (GraphRAG) platform designed to map and quantify 'ripple effects' in global financial markets. It transforms unstructured news and dense regulatory filings into a structured Neo4j Knowledge Graph to uncover non-obvious dependencies."
-            },
-            {
-                "heading": "technical architecture",
-                "text": "The system follows a 'Source-to-Graph-to-Inference' pipeline, optimized for low-latency financial intelligence:",
-                "list": [
-                    "Data Ingestion: High-throughput crawlers for Alpaca/Yahoo Finance and a specialized SEC 10-K 'Risk Factor' parser via sec-api.",
-                    "Graph Database: Neo4j acts as the primary source of truth, storing entities and high-dimensional relationships.",
-                    "Backend Engine: FastAPI with a modern lifespan architecture for efficient database connection pooling.",
-                    "Frontend: Next.js 15+ application utilizing react-force-graph for interactive supply chain visualization."
-                ],
-                "image": "/resources/dashboard.PNG"
-            },
-            {
-                "heading": "tiered model strategy",
-                "text": "RippleTrace employs a dual-model approach to balance speed and reasoning depth:",
-                "list": [
-                    "Llama 3.1 8B (Instant): Processes real-time news articles, prioritizing high throughput for daily event extraction.",
-                    "Llama 3.3 70B (Versatile): Leveraged for deep reasoning on SEC 10-K filings, where a large context window and complex entity resolution are required to parse dense legal language.",
-                    "Groq Inference: All extractions utilize ChatGroq for sub-second LLM response times."
-                ]
-            },
-            {
-                "heading": "knowledge graph ontology",
-                "text": "The system utilizes a custom financial ontology in src/extractor.py, moving beyond simple NER to risk-aware graph extraction:",
-                "list": [
-                    "Specialized Entities: Risk_Event (disasters, strikes), Raw_Material, Product, Financial_Metric, and Market_Index.",
-                    "Directed Relationships: VULNERABLE_TO / EXPOSED_TO (future risk mapping), IMPACTS_METRIC (linkage to quantitative data), and SUPPLIES / DEPENDS_ON (vertical supply chain backbone).",
-                    "Data Lineage: Every entity is connected to its source via a REPORTS_ON relationship, providing perfect traceability from a graph node back to the original article snippet."
-                ],
-                "image": "/resources/graph.PNG"
-            },
-            {
-                "heading": "graph database visualization",
-                "text": "The extracted knowledge is persisted in a Neo4j instance, enabling complex multi-hop queries to trace risk propagation through the global supply chain.",
-                "image": "/resources/rippletracedb.png"
-            },
-            {
-                "heading": "graphrag & traversal logic",
-                "text": "Instead of standard vector search, RippleTrace uses structural graph traversal for deterministic context retrieval:",
-                "list": [
-                    "2-Hop Neighborhoods: The API retrieves subgraphs centered around a ticker, filtering out 'Region' nodes to eliminate network noise while maintaining supply chain context.",
-                    "Structural Reasoning: The risk-assessment endpoint identifies exact dependency chains (e.g., 'Port Strike' -> 'Semi-conductor Plant' -> 'Tech Ticker') to feed the LLM hallucination-free context.",
-                    "Path Normalization: Custom Python logic in the API layer handles path reconstruction to ensure data integrity during complex multi-hop Cypher queries."
-                ]
-            },
-            {
-                "heading": "explore more",
-                "links": [
-                    {
-                        "label": "View Frontend Code",
-                        "url": "https://github.com/costitza/rippletrace/tree/main/frontend"
-                    },
-                    {
-                        "label": "View API & Backend Engine",
-                        "url": "https://github.com/costitza/rippletrace"
-                    }
-                ]
-            }
-        ]
-    },
-    {
-        "title": ".flux",
-        "category": "Software",
-        "description": "An AI-first engineering intelligence dashboard that gives your code a voice.",
-        "link": "dotflux",
-        "image": "/resources/dotflux_landing.png",
-        "content": [
-            {
-                "heading": "introduction",
-                "text": ".flux is an engineering intelligence platform designed to centralize the fragmented context of software development. Created by me and Tisca Catalin during the \"AI Thinkerers\" Hackathon in Bucharest (organized by ElevenLabs), this project secured 4th place in the local competition.",
-                "subtext": "The platform ingests signals from GitHub repositories, pull requests, and voice meetings into a unified Convex database, allowing AI agents to analyze the \"pulse\" of an engineering team."
-            },
-            {
-                "heading": "the problem & solution",
-                "text": "Engineering context is often scattered across code, chat logs, and call notes. AI agents typically act blindly without access to this historical data. .flux solves this by creating a \"God mode\" context layer. It captures:",
-                "list": [
-                    "Code Metadata: PRs, commits, and file changes via GitHub.",
-                    "Human Context: Voice calls and architectural decisions via ElevenLabs.",
-                    "Team Dynamics: Contributor roles and seniority inferred from code complexity."
-                ]
-            },
-            {
-                "heading": "agentic workflow",
-                "text": "Unlike simple CI/CD scripts, .flux employs autonomous agents to reason about the data:",
-                "list": [
-                    "The Analyst (PRAnalyzer): Proactively monitors PRs to assess risk levels (Low to Critical) and impact radius without human intervention.",
-                    "The Profiler (ContributorProfiler): Analyzes commit history to infer if a contributor is a \"Frontend Junior\" or \"Backend Lead\".",
-                    "The Scribe (Meeting Listener): Uses ElevenLabs Scribe v1 to Transcribe engineering calls and extract actionable TODOs linked to specific files."
-                ]
-            },
-            {
-                "heading": "voice intelligence",
-                "text": "The crown jewel of the project is the RepoAssistant Agent. It allows engineers to literally \"talk\" to their codebase. Using ElevenLabs Multilingual v2 for speech-out and the Vercel AI SDK for orchestration, users can ask questions like \"What is the risk level of the last 3 PRs?\" or \"Who owns the payment infrastructure?\" and receive a spoken, context-aware answer."
-            },
-            {
-                "heading": "technical implementation",
-                "text": "The project utilizes a modern, real-time stack to support agentic behavior. Here is a snippet showing how we handle text-to-speech generation in the API:",
-                "code": "// api/speak/route.ts\nconst { audio } = await generateSpeech({\n  model: elevenlabs.speech(modelId),\n  text,\n});\n\nconst arrayBuffer = audio.uint8Array.buffer as ArrayBuffer;\nconst blob = new Blob([arrayBuffer], { type: \"audio/mpeg\" });\n\nreturn new Response(blob, {\n  status: 200,\n  headers: { \"Content-Type\": \"audio/mpeg\" },\n});"
-            },
-            {
-                "heading": "tech stack",
-                "list": [
-                    "Frontend: Next.js 16 (App Dir), React 19, Tailwind CSS v4, Shadcn UI.",
-                    "Backend & DB: Convex (Real-time database and scheduled functions).",
-                    "AI & Agents: Vercel AI SDK, OpenAI, ElevenLabs (STT & TTS).",
-                    "Auth & Tools: Clerk Authentication, Octokit (GitHub API)."
-                ]
-            },
-            {
-                "heading": "conclusion",
-                "text": ".flux moves beyond static dashboards. By combining deep code analysis with voice intelligence, it creates a living, breathing interface for software engineering teams. It transforms raw metadata into actionable insights, bridging the gap between what the code says and what the team intends."
-            },
-            {
-                "heading": "explore more",
-                "links": [
-                    {
-                        "label": "View on Github",
-                        "url": "https://github.com/costitza/dotflox"
-                    },
-                    {
-                        "label": "AI Tinkerers Hackathon Entry",
-                        "url": "https://bucharest.aitinkerers.org/hackathons/h_VnaDazfvoi4/entries/ht_eXQP5hndxUw"
-                    }
-                ]
-            }
-        ]
-    },
-    {
-        "title": "Udraw",
-        "category": "Software",
-        "description": "C# WinForms Drawing App with SQL Storage.",
-        "link": "udraw",
-        "image": "/resources/udraw.png",
-        "content": [
-            {
-                "heading": "overview",
-                "text": "uDraw is a personal project built in C# (WinForms) to explore the intersection of GUI development, graphics rendering, and SQL database management. The goal: create a simple desktop drawing environment that can save drawings into an SQL Server database and later load them back as editable canvases."
-            },
-            {
-                "heading": "application structure",
-                "code": "uDraw/\n├── Forms/\n│   ├── MainForm.cs\n│   ├── SaveForm.cs\n│   └── LoadForm.cs\n├── Components/\n│   └── PaintingCanvas.cs\n├── Database/\n│   ├── DatabaseHelper.cs\n│   └── DatabaseConfig.cs\n├── Properties/\n└── Program.cs",
-                "subtext": "The app follows a clean separation of concerns:\n• UI Layer → Forms for user interaction\n• Graphics Layer → Canvas rendering\n• Persistence Layer → SQL Server CRUD operations"
-            },
-            {
-                "heading": "drawing logic",
-                "text": "The PaintingCanvas control is the core of uDraw. It captures mouse input, renders strokes, and maintains a Bitmap buffer to avoid flicker.",
-                "code": "// PaintingCanvas.cs\npublic class PaintingCanvas : Panel\n{\n    private bool isDrawing = false;\n    private Point lastPoint;\n    private Bitmap canvas;\n\n    public PaintingCanvas()\n    {\n        this.DoubleBuffered = true;\n        canvas = new Bitmap(800, 600);\n        this.MouseDown += OnMouseDown;\n        this.MouseMove += OnMouseMove;\n        this.MouseUp += OnMouseUp;\n    }\n\n    private void OnMouseDown(object sender, MouseEventArgs e)\n    {\n        isDrawing = true;\n        lastPoint = e.Location;\n    }\n\n    private void OnMouseMove(object sender, MouseEventArgs e)\n    {\n        if (!isDrawing) return;\n        using (Graphics g = Graphics.FromImage(canvas))\n        {\n            g.SmoothingMode = SmoothingMode.AntiAlias;\n            g.DrawLine(new Pen(Color.DeepSkyBlue, 2), lastPoint, e.Location);\n        }\n        lastPoint = e.Location;\n        Invalidate();\n    }\n\n    private void OnMouseUp(object sender, MouseEventArgs e)\n    {\n        isDrawing = false;\n    }\n\n    protected override void OnPaint(PaintEventArgs e)\n    {\n        e.Graphics.DrawImageUnscaled(canvas, 0, 0);\n    }\n}"
-            },
-            {
-                "heading": "database integration",
-                "text": "Each drawing is stored in SQL Server as a VARBINARY(MAX) column. The DatabaseHelper handles serialization and CRUD operations.",
-                "code": "// DatabaseHelper.cs\npublic static void SaveDrawing(string name, Bitmap bmp)\n{\n    using (SqlConnection conn = new SqlConnection(DatabaseConfig.ConnectionString))\n    {\n        conn.Open();\n        using (MemoryStream ms = new MemoryStream())\n        {\n            bmp.Save(ms, ImageFormat.Png);\n            byte[] data = ms.ToArray();\n\n            string q = \"INSERT INTO Drawings (Name, ImageData, CreatedAt) VALUES (@n, @d, GETDATE())\";\n            using (SqlCommand cmd = new SqlCommand(q, conn))\n            {\n                cmd.Parameters.AddWithValue(\"@n\", name);\n                cmd.Parameters.Add(\"@d\", SqlDbType.VarBinary).Value = data;\n                cmd.ExecuteNonQuery();\n            }\n        }\n    }\n}",
-                "subtext": "Retrieving the drawing:",
-                "additional_code": "// DatabaseHelper.cs\npublic static Bitmap LoadDrawing(string name)\n{\n    using (SqlConnection conn = new SqlConnection(DatabaseConfig.ConnectionString))\n    {\n        conn.Open();\n        string q = \"SELECT ImageData FROM Drawings WHERE Name = @n\";\n        using (SqlCommand cmd = new SqlCommand(q, conn))\n        {\n            cmd.Parameters.AddWithValue(\"@n\", name);\n            var imgData = (byte[])cmd.ExecuteScalar();\n            if (imgData == null) return null;\n\n            using (MemoryStream ms = new MemoryStream(imgData))\n                return new Bitmap(ms);\n        }\n    }\n}"
-            },
-            {
-                "heading": "SQL Schema",
-                "text": "The database schema is simple and optimized for binary image storage:",
-                "code": "CREATE TABLE Drawings (\n    Id INT IDENTITY PRIMARY KEY,\n    Name NVARCHAR(100) NOT NULL,\n    ImageData VARBINARY(MAX) NOT NULL,\n    CreatedAt DATETIME DEFAULT GETDATE()\n);"
-            },
-            {
-                "heading": "configuration",
-                "code": "// DatabaseConfig.cs\npublic static class DatabaseConfig\n{\n    public static string ConnectionString =\n        \"Server=localhost;Database=uDrawDB;Trusted_Connection=True;\";\n}",
-                "subtext": "The configuration file allows switching between local or remote SQL servers easily. Error handling ensures the app doesn’t crash if the database is unavailable."
-            },
-            {
-                "heading": "technical stack",
-                "list": [
-                    "Language: C# (.NET Framework 4.8)",
-                    "UI Framework: Windows Forms",
-                    "Database: Microsoft SQL Server",
-                    "Libraries: System.Data.SqlClient, System.Drawing",
-                    "IDE: Visual Studio 2022"
-                ]
-            },
-            {
-                "heading": "future work",
-                "list": [
-                    "Add multiple layers and brush styles.",
-                    "Integrate cloud save (Azure Blob Storage or Firebase).",
-                    "Implement undo/redo stack and drawing history.",
-                    "Refactor UI using WPF for modern rendering."
-                ]
-            },
-            {
-                "heading": "conclusion",
-                "text": "uDraw shows that even small WinForms apps can be full-stack. From Graphics rendering to SQL persistence, it encapsulates key desktop software concepts — responsiveness, data management, and a clean modular codebase."
-            },
-            {
-                "heading": "explore more",
-                "links": [
-                    {
-                        "label": "View on GitHub",
-                        "url": "https://github.com/costitza/udraw"
-                    }
-                ]
-            }
-        ]
-    },
-    {
         "title": "AutoMounterShell",
         "category": "Software",
-        "description": "A shell wrapper for Linux where you can mount and unmount drives without commands.",
+        "description": "A Bash shell that mounts a drive when you cd into it and unmounts it when you're done.",
         "link": "amsh",
         "image": "/resources/amsh.png",
         "content": [
@@ -480,6 +624,78 @@
                     {
                         "label": "Full Documentation (PDF)",
                         "url": "/resources/documentatie_amsh.pdf"
+                    }
+                ]
+            }
+        ]
+    },
+    {
+        "title": "Udraw",
+        "category": "Software",
+        "description": "A small paint app in C# that saves your drawings to SQL Server.",
+        "link": "udraw",
+        "image": "/resources/udraw.png",
+        "content": [
+            {
+                "heading": "overview",
+                "text": "uDraw is a personal project built in C# (WinForms) to explore the intersection of GUI development, graphics rendering, and SQL database management. The goal: create a simple desktop drawing environment that can save drawings into an SQL Server database and later load them back as editable canvases."
+            },
+            {
+                "heading": "application structure",
+                "code": "uDraw/\n├── Forms/\n│   ├── MainForm.cs\n│   ├── SaveForm.cs\n│   └── LoadForm.cs\n├── Components/\n│   └── PaintingCanvas.cs\n├── Database/\n│   ├── DatabaseHelper.cs\n│   └── DatabaseConfig.cs\n├── Properties/\n└── Program.cs",
+                "subtext": "The app follows a clean separation of concerns:\n• UI Layer → Forms for user interaction\n• Graphics Layer → Canvas rendering\n• Persistence Layer → SQL Server CRUD operations"
+            },
+            {
+                "heading": "drawing logic",
+                "text": "The PaintingCanvas control is the core of uDraw. It captures mouse input, renders strokes, and maintains a Bitmap buffer to avoid flicker.",
+                "code": "// PaintingCanvas.cs\npublic class PaintingCanvas : Panel\n{\n    private bool isDrawing = false;\n    private Point lastPoint;\n    private Bitmap canvas;\n\n    public PaintingCanvas()\n    {\n        this.DoubleBuffered = true;\n        canvas = new Bitmap(800, 600);\n        this.MouseDown += OnMouseDown;\n        this.MouseMove += OnMouseMove;\n        this.MouseUp += OnMouseUp;\n    }\n\n    private void OnMouseDown(object sender, MouseEventArgs e)\n    {\n        isDrawing = true;\n        lastPoint = e.Location;\n    }\n\n    private void OnMouseMove(object sender, MouseEventArgs e)\n    {\n        if (!isDrawing) return;\n        using (Graphics g = Graphics.FromImage(canvas))\n        {\n            g.SmoothingMode = SmoothingMode.AntiAlias;\n            g.DrawLine(new Pen(Color.DeepSkyBlue, 2), lastPoint, e.Location);\n        }\n        lastPoint = e.Location;\n        Invalidate();\n    }\n\n    private void OnMouseUp(object sender, MouseEventArgs e)\n    {\n        isDrawing = false;\n    }\n\n    protected override void OnPaint(PaintEventArgs e)\n    {\n        e.Graphics.DrawImageUnscaled(canvas, 0, 0);\n    }\n}"
+            },
+            {
+                "heading": "database integration",
+                "text": "Each drawing is stored in SQL Server as a VARBINARY(MAX) column. The DatabaseHelper handles serialization and CRUD operations.",
+                "code": "// DatabaseHelper.cs\npublic static void SaveDrawing(string name, Bitmap bmp)\n{\n    using (SqlConnection conn = new SqlConnection(DatabaseConfig.ConnectionString))\n    {\n        conn.Open();\n        using (MemoryStream ms = new MemoryStream())\n        {\n            bmp.Save(ms, ImageFormat.Png);\n            byte[] data = ms.ToArray();\n\n            string q = \"INSERT INTO Drawings (Name, ImageData, CreatedAt) VALUES (@n, @d, GETDATE())\";\n            using (SqlCommand cmd = new SqlCommand(q, conn))\n            {\n                cmd.Parameters.AddWithValue(\"@n\", name);\n                cmd.Parameters.Add(\"@d\", SqlDbType.VarBinary).Value = data;\n                cmd.ExecuteNonQuery();\n            }\n        }\n    }\n}",
+                "subtext": "Retrieving the drawing:",
+                "additional_code": "// DatabaseHelper.cs\npublic static Bitmap LoadDrawing(string name)\n{\n    using (SqlConnection conn = new SqlConnection(DatabaseConfig.ConnectionString))\n    {\n        conn.Open();\n        string q = \"SELECT ImageData FROM Drawings WHERE Name = @n\";\n        using (SqlCommand cmd = new SqlCommand(q, conn))\n        {\n            cmd.Parameters.AddWithValue(\"@n\", name);\n            var imgData = (byte[])cmd.ExecuteScalar();\n            if (imgData == null) return null;\n\n            using (MemoryStream ms = new MemoryStream(imgData))\n                return new Bitmap(ms);\n        }\n    }\n}"
+            },
+            {
+                "heading": "SQL Schema",
+                "text": "The database schema is simple and optimized for binary image storage:",
+                "code": "CREATE TABLE Drawings (\n    Id INT IDENTITY PRIMARY KEY,\n    Name NVARCHAR(100) NOT NULL,\n    ImageData VARBINARY(MAX) NOT NULL,\n    CreatedAt DATETIME DEFAULT GETDATE()\n);"
+            },
+            {
+                "heading": "configuration",
+                "code": "// DatabaseConfig.cs\npublic static class DatabaseConfig\n{\n    public static string ConnectionString =\n        \"Server=localhost;Database=uDrawDB;Trusted_Connection=True;\";\n}",
+                "subtext": "The configuration file allows switching between local or remote SQL servers easily. Error handling ensures the app doesn’t crash if the database is unavailable."
+            },
+            {
+                "heading": "technical stack",
+                "list": [
+                    "Language: C# (.NET Framework 4.8)",
+                    "UI Framework: Windows Forms",
+                    "Database: Microsoft SQL Server",
+                    "Libraries: System.Data.SqlClient, System.Drawing",
+                    "IDE: Visual Studio 2022"
+                ]
+            },
+            {
+                "heading": "future work",
+                "list": [
+                    "Add multiple layers and brush styles.",
+                    "Integrate cloud save (Azure Blob Storage or Firebase).",
+                    "Implement undo/redo stack and drawing history.",
+                    "Refactor UI using WPF for modern rendering."
+                ]
+            },
+            {
+                "heading": "conclusion",
+                "text": "uDraw shows that even small WinForms apps can be full-stack. From Graphics rendering to SQL persistence, it encapsulates key desktop software concepts — responsiveness, data management, and a clean modular codebase."
+            },
+            {
+                "heading": "explore more",
+                "links": [
+                    {
+                        "label": "View on GitHub",
+                        "url": "https://github.com/costitza/udraw"
                     }
                 ]
             }

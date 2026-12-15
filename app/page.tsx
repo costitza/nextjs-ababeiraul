@@ -8,10 +8,22 @@ import projects from "@/data/projects.json"
 import { motion, useMotionValue, useTransform, animate } from "motion/react"
 
 const skills = [
-  { name: "web & data", items: ["Next.js", "React", "FastAPI", "Supabase", "PostgreSQL", "Neo4j"] },
-  { name: "ai & machine learning", items: ["LangChain", "PyTorch", "Hugging Face", "pandas", "scikit-learn"] },
-  { name: "languages", items: ["Python", "C++", "TypeScript", "SQL", "Bash"] },
-  { name: "tools", items: ["Linux", "Git", "Docker"] },
+  {
+    name: "web & data",
+    items: ["Next.js", "React", "Tailwind CSS", "FastAPI", "Flask", "ASP.NET", "REST APIs", "PostgreSQL", "SQL Server", "Supabase", "Convex", "Neo4j"],
+  },
+  {
+    name: "ai & machine learning",
+    items: ["PyTorch", "Hugging Face", "pandas", "scikit-learn", "LangChain", "Fine-tuning", "GraphRAG", "YOLOv8"],
+  },
+  {
+    name: "languages",
+    items: ["Python", "C", "C++", "C#", "TypeScript", "JavaScript", "SQL", "PHP", "Bash", "Haskell", "Assembly"],
+  },
+  {
+    name: "tools & hardware",
+    items: ["Linux", "Git", "Docker", "CMake", "Raspberry Pi", "Arduino", "3D printing"],
+  },
 ]
 
 const TypewriterHeading = () => {
